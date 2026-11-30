@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中证银行 × 中证1000 相关性与涨跌关系分析</title>
+<script src="echarts.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ef; --text:#1f2937; --muted:#6b7280;
+    --up:#d94841; --down:#1e9e6a; --bank:#d94841; --c1000:#e08a2e;
+    --shadow:0 1px 3px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.04);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+  header{background:linear-gradient(120deg,#1f3b5c,#2f6db3);color:#fff;border-radius:14px;padding:28px 30px;box-shadow:var(--shadow)}
+  header h1{margin:0 0 8px;font-size:26px;letter-spacing:.3px}
+  header p{margin:4px 0;font-size:14px;opacity:.9}
+  .badges{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .badge{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px;font-size:12px}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:20px 0 14px}
+  .seg{display:flex;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
+  .seg button{border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:7px;cursor:pointer;font-size:13px}
+  .seg button.on{background:#2f6db3;color:#fff;font-weight:600}
+  .seg button:hover:not(.on){background:#eef3f9;color:#1f3b5c}
+  .meta{margin-left:auto;font-size:12px;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+  .kpi .label{font-size:12px;color:var(--muted)}
+  .kpi .value{font-size:26px;font-weight:700;margin-top:4px;letter-spacing:-.5px}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:3px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;box-shadow:var(--shadow);margin-bottom:16px}
+  .card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+  .card h2::before{content:"";width:4px;height:17px;background:#2f6db3;border-radius:2px}
+  .desc{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .chart{width:100%;height:340px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}.chart{height:300px}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{color:var(--muted);font-weight:600;font-size:12px;background:#f8fafc}
+  tbody tr:hover{background:#f8fafc}
+  .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
+  .concl{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
+  .concl li{margin:9px 0 9px 20px;font-size:14px}
+  .concl b{color:#1f3b5c}
+  .note{font-size:12px;color:var(--muted);line-height:1.8}
+  .note code{background:#eef3f9;padding:1px 5px;border-radius:4px}
+  footer{margin-top:24px;text-align:center;font-size:12px;color:var(--muted)}
+  .legend-inline{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .hint{display:inline-block;background:#eef3f9;color:#2f6db3;border-radius:6px;padding:1px 8px;font-size:11px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>中证银行 × 中证1000 相关性与涨跌关系分析</h1>
+    <p>基于指数日收盘收益率，观察银行板块与中证1000 的相关程度、同涨同跌概率与风格轮动特征</p>
+    <p id="rangeLine">数据加载中…</p>
+    <div class="badges">
+      <span class="badge">数据源：东方财富（新浪备用）</span>
+      <span class="badge">日线收盘 · 不复权</span>
+      <span class="badge">每日自动更新</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="seg" id="periodSeg"></div>
+    <div class="seg" id="rollSeg">
+      <button data-w="60" class="on">滚动60日</button>
+      <button data-w="120">滚动120日</button>
+    </div>
+    <div class="meta" id="metaLine"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>净值走势对比</h2>
+    <p class="desc">比较两条指数的累计表现与风格分化。<span class="hint">滚轮缩放 / 拖拽滑块自由选取区间 · 缩放后自动以当前区间起点重新归一化为100</span></p>
+    <div id="navChart" class="chart" style="height:380px"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>相关系数矩阵</h2>
+      <p class="desc">基于日收益率 Pearson 相关系数，颜色越深代表相关性越强。</p>
+      <div id="corrChart" class="chart" style="height:300px"></div>
+    </div>
+    <div class="card">
+      <h2>滚动相关性 <span id="rollLabel" class="hint">60日</span></h2>
+      <p class="desc">相关性并非恒定，滚动窗口可观察银行与中证1000 耦合与背离的阶段变化。切换上方按钮会实时改变窗口。</p>
+      <div id="rollChart" class="chart" style="height:300px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>涨跌关系：四象限分布</h2>
+    <p class="desc">按每日收益率正负划分：同涨、同跌、银行涨而中证1000 跌、银行跌而中证1000 涨。比例以区间全部交易日为分母。</p>
+    <div class="legend-inline">
+      <span><i class="dot" style="background:#d94841"></i>同涨</span>
+      <span><i class="dot" style="background:#1e9e6a"></i>同跌</span>
+      <span><i class="dot" style="background:#e08a2e"></i>银行涨 / 1000跌</span>
+      <span><i class="dot" style="background:#2f6db3"></i>银行跌 / 1000涨</span>
+    </div>
+    <div id="quadChart" class="chart" style="height:200px"></div>
+    <div style="margin-top:14px;overflow-x:auto"><table id="condTable"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>银行 vs 中证1000 日收益散点</h2>
+    <p class="desc">每个点为一个交易日，虚线为线性回归拟合线；散点越贴近拟合线，线性联动越强。</p>
+    <div id="scatterChart" class="chart" style="height:360px"></div>
+  </div>
+
+  <div class="card">
+    <h2>银行涨跌分档 → 中证1000 表现</h2>
+    <p class="desc">按中证银行当日涨跌幅分档，统计中证1000 的平均涨跌与上涨概率，观察“银行大涨是否带动中证1000”。</p>
+    <div id="binChart" class="chart" style="height:320px"></div>
+    <div style="margin-top:12px;overflow-x:auto"><table id="binTable"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>年度收益对比</h2>
+    <p class="desc">自然年度收益按日收益复利计算，相关系数为该年度内日收益相关性。<span class="up">红色为上涨</span>，<span class="down">绿色为下跌</span>。</p>
+    <div style="overflow-x:auto"><table id="yearTable"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>相对强弱与领先滞后</h2>
+    <p class="desc">相对强弱 = 银行净值 / 中证1000 净值，上行代表银行占优；支持滚轮与滑块缩放，缩放后自动以当前区间起点重新归一化为100。交叉相关中 lag&gt;0 表示银行当日收益与中证1000 未来收益的相关性。</p>
+    <div id="rsChart" class="chart" style="height:320px"></div>
+    <div style="margin-top:14px;overflow-x:auto"><table id="lagTable"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>核心结论</h2>
+    <div class="concl"><ul id="conclusions"></ul></div>
+  </div>
+
+  <div class="card">
+    <h2>数据与方法说明</h2>
+    <p class="note" id="sourceNote"></p>
+    <p class="note">
+      收益率采用相邻交易日收盘价的简单收益率 <code>r_t = C_t / C_{t-1} - 1</code>；相关性为 Pearson 相关系数；
+      Beta 为 <code>Cov(银行, 中证1000) / Var(中证1000)</code>；年化波动率按 <code>std(r) × √252</code>；
+      年度收益按年内日收益复利计算。交易日以两个指数共同披露的日期取交集，不补齐缺失日。
+      本页面仅用于数据观察，不构成投资建议。
+    </p>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+(function(){
+  const D = window.INDEX_DATA;
+  if(!D){document.body.innerHTML='<p style="padding:40px">数据文件 data.js 加载失败。</p>';return;}
+  const meta={};D.series.forEach(s=>meta[s.key]=s);
+  const keys=['bank','csi1000'];
+  const labels={bank:'中证银行',csi1000:'中证1000'};
+  const other='csi1000';
+  const allDates=D.dates;
+  const charts={};
+  let rollWindow=60;
+
+  function mean(a){let s=0;for(let i=0;i<a.length;i++)s+=a[i];return s/a.length;}
+  function std(a){const m=mean(a);let s=0;for(let i=0;i<a.length;i++)s+=(a[i]-m)*(a[i]-m);return Math.sqrt(s/Math.max(1,a.length-1));}
+  function corr(a,b){
+    const n=Math.min(a.length,b.length);if(n<3)return NaN;
+    let sa=0,sb=0;for(let i=0;i<n;i++){sa+=a[i];sb+=b[i];}
+    const ma=sa/n,mb=sb/n;let cov=0,va=0,vb=0;
+    for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;cov+=x*y;va+=x*x;vb+=y*y;}
+    return(va>0&&vb>0)?cov/Math.sqrt(va*vb):NaN;
+  }
+  function cov(a,b){const n=Math.min(a.length,b.length);const ma=mean(a),mb=mean(b);let s=0;for(let i=0;i<n;i++)s+=(a[i]-ma)*(b[i]-mb);return s/Math.max(1,n-1);}
+  function pct(x,d){return(x*100).toFixed(d===undefined?2:d)+'%';}
+  function num(x,d){return x.toFixed(d===undefined?2:d);}
+  function cls(x){return x>0.00005?'up':(x<-0.00005?'down':'flat');}
+
+  const periods=[
+    {code:'ALL',name:'全部'},
+    {code:'Y10',name:'近10年',years:10},
+    {code:'Y5',name:'近5年',years:5},
+    {code:'Y3',name:'近3年',years:3},
+    {code:'Y1',name:'近1年',years:1},
+    {code:'P924',name:'924以来',since:'2024-09-24'}
+  ];
+  let curPeriod='ALL';
+
+  function startIndex(p){
+    if(p.code==='ALL')return 0;
+    if(p.since){const i=allDates.findIndex(d=>d>=p.since);return i<0?0:i;}
+    const anchor=new Date(allDates[allDates.length-1]+'T00:00:00');
+    anchor.setFullYear(anchor.getFullYear()-p.years);
+    const target=anchor.toISOString().slice(0,10);
+    const i=allDates.findIndex(d=>d>=target);return i<0?0:i;
+  }
+  function maxDD(close){
+    let peak=close[0],dd=0;
+    for(let i=1;i<close.length;i++){if(close[i]>peak)peak=close[i];const x=close[i]/peak-1;if(x<dd)dd=x;}
+    return dd;
+  }
+
+  function compute(start,end){
+    const dates=allDates.slice(start,end+1);
+    const close={};keys.forEach(k=>close[k]=meta[k].close.slice(start,end+1));
+    const ret={};keys.forEach(k=>{ret[k]=[];for(let i=1;i<close[k].length;i++)ret[k].push(close[k][i]/close[k][i-1]-1);});
+    const rd=dates.slice(1),n=ret.bank.length;
+    const out={dates,close,ret,rd,n};
+
+    out.corr=corr(ret.bank,ret[other]);
+    out.r2=out.corr*out.corr;
+    out.beta=cov(ret.bank,ret[other])/Math.max(1e-12,std(ret[other])*std(ret[other]));
+    out.betaReverse=cov(ret.bank,ret[other])/Math.max(1e-12,std(ret.bank)*std(ret.bank));
+
+    let bothUp=0,bothDown=0,bankUpOtherDown=0,bankDownOtherUp=0,flat=0;
+    let upGivenBankUp=0,bankUp=0,downGivenBankDown=0,bankDown=0;
+    let upGivenOtherUp=0,otherUp=0,downGivenOtherDown=0,otherDown=0;
+    let bigBankUp=0,bigBankUpOtherUp=0,bigBankDown=0,bigBankDownOtherDown=0;
+    for(let i=0;i<n;i++){
+      const b=ret.bank[i],o=ret[other][i];
+      if(b>0&&o>0)bothUp++;else if(b<0&&o<0)bothDown++;
+      else if(b>0&&o<0)bankUpOtherDown++;else if(b<0&&o>0)bankDownOtherUp++;else flat++;
+      if(b>0){bankUp++;if(o>0)upGivenBankUp++;}
+      if(b<0){bankDown++;if(o<0)downGivenBankDown++;}
+      if(o>0){otherUp++;if(b>0)upGivenOtherUp++;}
+      if(o<0){otherDown++;if(b<0)downGivenOtherDown++;}
+      if(b>=0.01){bigBankUp++;if(o>0)bigBankUpOtherUp++;}
+      if(b<=-0.01){bigBankDown++;if(o<0)bigBankDownOtherDown++;}
+    }
+    out.象限={bothUp,bothDown,bankUpOtherDown,bankDownOtherUp,flat,total:n};
+    out.条件={
+      sync:(bothUp+bothDown)/n,div:(bankUpOtherDown+bankDownOtherUp)/n,
+      upGivenBankUp:bankUp?upGivenBankUp/bankUp:NaN,
+      downGivenBankDown:bankDown?downGivenBankDown/bankDown:NaN,
+      upGivenOtherUp:otherUp?upGivenOtherUp/otherUp:NaN,
+      downGivenOtherDown:otherDown?downGivenOtherDown/otherDown:NaN,
+      bigBankUpOtherUp:bigBankUp?bigBankUpOtherUp/bigBankUp:NaN,
+      bigBankDownOtherDown:bigBankDown?bigBankDownOtherDown/bigBankDown:NaN,
+      bigBankUp,bigBankDown
+    };
+
+    const bins=[{name:'≤ -2%',lo:-Infinity,hi:-0.02},{name:'-2% ~ -1%',lo:-0.02,hi:-0.01},
+      {name:'-1% ~ 0',lo:-0.01,hi:0},{name:'0 ~ 1%',lo:0,hi:0.01},
+      {name:'1% ~ 2%',lo:0.01,hi:0.02},{name:'≥ 2%',lo:0.02,hi:Infinity}];
+    out.分档=bins.map(bin=>{
+      const row={name:bin.name,count:0,avg:0,up:0};
+      for(let i=0;i<n;i++){if(ret.bank[i]>bin.lo&&ret.bank[i]<=bin.hi){row.count++;row.avg+=ret[other][i];if(ret[other][i]>0)row.up++;}}
+      row.avg=row.count?row.avg/row.count:NaN;row.up=row.count?row.up/row.count:NaN;return row;
+    });
+
+    const years=[];
+    for(let i=0;i<rd.length;i++){
+      const y=rd[i].slice(0,4);let row=years.find(r=>r.year===y);
+      if(!row){row={year:y,ret:{bank:[],csi1000:[]},count:0};years.push(row);}
+      row.count++;keys.forEach(k=>row.ret[k].push(ret[k][i]));
+    }
+    years.forEach(row=>{
+      keys.forEach(k=>{row.ret[k]=row.ret[k].reduce((a,r)=>a*(1+r),1)-1;});
+      row.corr=corr(ret.bank.filter((_,i)=>rd[i].slice(0,4)===row.year),ret[other].filter((_,i)=>rd[i].slice(0,4)===row.year));
+    });
+    out.年度=years;
+
+    out.lag=[];
+    for(let lag=-3;lag<=3;lag++){
+      let x,y;
+      if(lag>0){x=ret.bank.slice(0,n-lag);y=ret[other].slice(lag);}
+      else if(lag<0){x=ret.bank.slice(-lag);y=ret[other].slice(0,n+lag);}
+      else{x=ret.bank;y=ret[other];}
+      out.lag.push({lag,value:corr(x,y)});
+    }
+
+    const w=Math.min(rollWindow,Math.max(20,Math.floor(n/2)));
+    out.roll=[];
+    for(let i=w-1;i<n;i++)out.roll.push({date:rd[i],value:corr(ret.bank.slice(i-w+1,i+1),ret[other].slice(i-w+1,i+1))});
+
+    out.绩效={};
+    keys.forEach(k=>{
+      const yearsN=n/252;
+      out.绩效[k]={
+        total:close[k][close[k].length-1]/close[k][0]-1,
+        ann:Math.pow(close[k][close[k].length-1]/close[k][0],1/Math.max(0.1,yearsN))-1,
+        vol:std(ret[k])*Math.sqrt(252),
+        dd:maxDD(close[k])
+      };
+    });
+    return out;
+  }
+
+  function initCharts(){
+    ['navChart','corrChart','rollChart','quadChart','scatterChart','binChart','rsChart'].forEach(id=>{
+      charts[id]=echarts.init(document.getElementById(id),null,{renderer:'canvas'});
+    });
+    window.addEventListener('resize',()=>Object.values(charts).forEach(c=>c.resize()));
+  }
+  function baseOption(){
+    return{animationDuration:400,textStyle:{fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif'},
+      grid:{left:52,right:22,top:40,bottom:44},tooltip:{trigger:'axis',backgroundColor:'rgba(255,255,255,.97)',borderColor:'#e3e8ef',textStyle:{color:'#1f2937',fontSize:12}}};
+  }
+  function axisStyle(){return{axisLine:{lineStyle:{color:'#cbd5e1'}},axisLabel:{color:'#6b7280',fontSize:11},splitLine:{lineStyle:{color:'#eef2f7'}}};}
+  function zoomOption(){return[
+    {type:'inside',xAxisIndex:0,start:0,end:100,zoomOnMouseWheel:true,moveOnMouseMove:true},
+    {type:'slider',xAxisIndex:0,start:0,end:100,height:22,bottom:8,borderColor:'#e3e8ef',backgroundColor:'#f8fafc',
+      fillerColor:'rgba(47,109,179,.14)',handleStyle:{color:'#2f6db3'},
+      dataBackground:{lineStyle:{color:'#9fb8d4'},areaStyle:{color:'#e5edf6'}},textStyle:{color:'#6b7280',fontSize:10}}
+  ];}
+
+  let currentS=null,currentStart=0,zoomBusy=false;
+  function rebaseZoom(chartId,startPct){
+    if(!currentS)return;
+    const len=currentS.dates.length;
+    const idx=Math.max(0,Math.min(len-1,Math.round(startPct/100*(len-1))));
+    if(chartId==='navChart'){
+      const data=keys.map(k=>currentS.close[k].map(v=>+(v/currentS.close[k][idx]*100).toFixed(2)));
+      charts.navChart.setOption({series:data.map(d=>({data:d}))});
+    }else{
+      const raw=currentS.close[other].map((v,j)=>meta.bank.close[currentStart+j]/v*100);
+      const base=raw[idx];
+      charts.rsChart.setOption({series:[{data:raw.map(v=>+(v/base*100).toFixed(2))}]});
+    }
+  }
+  function attachRebase(chartId){
+    charts[chartId].off('datazoom');
+    charts[chartId].on('datazoom',p=>{
+      if(zoomBusy)return;
+      const q=(p&&p.batch)?p.batch[0]:p;
+      let s=0;
+      if(q&&typeof q.start==='number')s=q.start;
+      else if(q&&q.startValue!==undefined&&currentS){
+        const i=currentS.dates.indexOf(q.startValue);
+        s=i<0?0:i/Math.max(1,currentS.dates.length-1)*100;
+      }
+      zoomBusy=true;
+      rebaseZoom(chartId,s);
+      setTimeout(()=>{zoomBusy=false;},80);
+    });
+  }
+
+  function render(S){
+    currentS=S;
+    currentStart=startIndex(periods.find(p=>p.code===curPeriod));
+    document.getElementById('rollLabel').textContent=rollWindow+'日';
+    document.getElementById('rangeLine').textContent=`区间：${S.dates[0]} ~ ${S.dates[S.dates.length-1]}　交易天数：${S.n}　数据更新：${D.generatedAt}`;
+    document.getElementById('metaLine').textContent=`最新收盘 ${D.lastDate}　银行 ${meta.bank.close[meta.bank.close.length-1].toFixed(2)}　中证1000 ${meta[other].close[meta[other].close.length-1].toFixed(2)}`;
+
+    const c=S.条件;
+    const kpi=[
+      {label:'银行 × 中证1000 相关系数',value:num(S.corr,3),sub:`R² ${num(S.r2,2)}`},
+      {label:'Beta（银行对1000）',value:num(S.beta,2),sub:`反向 Beta ${num(S.betaReverse,2)}`},
+      {label:'涨跌同步率',value:pct(c.sync,1),sub:`同涨 ${num(S.象限.bothUp/S.n*100,1)}% / 同跌 ${num(S.象限.bothDown/S.n*100,1)}%`},
+      {label:'涨跌背离率',value:pct(c.div,1),sub:`银行涨/1000跌 ${num(S.象限.bankUpOtherDown/S.n*100,1)}%`},
+      {label:'银行涨 → 1000 上涨概率',value:pct(c.upGivenBankUp,1),sub:`银行跌 → 1000 下跌 ${pct(c.downGivenBankDown,1)}`},
+      {label:'银行大涨≥1% → 1000 上涨',value:pct(c.bigBankUpOtherUp,1),sub:`样本 ${c.bigBankUp} 天`}
+    ];
+    document.getElementById('kpis').innerHTML=kpi.map(x=>`<div class="kpi"><div class="label">${x.label}</div><div class="value">${x.value}</div><div class="sub">${x.sub}</div></div>`).join('');
+
+    // 净值走势（支持自由缩放）
+    const o1=baseOption();
+    o1.grid={left:52,right:22,top:40,bottom:68};
+    o1.legend={data:['中证银行','中证1000'],right:10,top:6,textStyle:{fontSize:12}};
+    o1.xAxis=Object.assign({type:'category',data:S.dates,boundaryGap:false},axisStyle());
+    o1.yAxis=Object.assign({type:'value',scale:true,name:'归一化净值'},axisStyle());
+    o1.dataZoom=zoomOption();
+    o1.series=keys.map(k=>({name:labels[k],type:'line',showSymbol:false,lineStyle:{width:1.8,color:meta[k].color},itemStyle:{color:meta[k].color},
+      data:S.close[k].map(v=>+(v/S.close[k][0]*100).toFixed(2))}));
+    charts.navChart.setOption(o1,true);
+    attachRebase('navChart');
+
+    // 相关系数矩阵（2×2）
+    const names=['银行','中证1000'];
+    const cv=+S.corr.toFixed(3);
+    const matrix=[[0,0,1],[1,0,cv],[0,1,cv],[1,1,1]];
+    const o2=baseOption();delete o2.grid;
+    o2.grid={left:74,right:30,top:20,bottom:54};
+    o2.xAxis=Object.assign({type:'category',data:names,splitArea:{show:true}},axisStyle());
+    o2.yAxis=Object.assign({type:'category',data:names,splitArea:{show:true}},axisStyle());
+    o2.visualMap={min:-1,max:1,calculable:true,orient:'horizontal',left:'center',bottom:0,itemWidth:12,itemHeight:100,
+      inRange:{color:['#f7fafc','#c9dcf1','#5b8fc7','#1f3b5c']},textStyle:{color:'#6b7280',fontSize:10}};
+    o2.tooltip={position:'top',formatter:p=>`${names[p.data[0]]} × ${names[p.data[1]]}<br/>相关系数：${p.data[2]}`};
+    o2.series=[{type:'heatmap',data:matrix,label:{show:true,formatter:p=>p.data[2].toFixed(2),color:'#fff',fontWeight:600},itemStyle:{borderColor:'#fff',borderWidth:2}}];
+    charts.corrChart.setOption(o2,true);
+
+    // 滚动相关
+    const o3=baseOption();
+    o3.legend={data:['银行-1000'],right:10,top:6,textStyle:{fontSize:12}};
+    o3.xAxis=Object.assign({type:'category',data:S.roll.map(r=>r.date),boundaryGap:false},axisStyle());
+    o3.yAxis=Object.assign({type:'value',min:v=>Math.max(-1,Math.floor((v.min-0.05)*10)/10),max:v=>Math.min(1,Math.ceil((v.max+0.05)*10)/10)},axisStyle());
+    o3.series=[{name:'银行-1000',type:'line',data:S.roll.map(r=>+r.value.toFixed(3)),showSymbol:false,
+      lineStyle:{width:1.8,color:'#e08a2e'},itemStyle:{color:'#e08a2e'},
+      markLine:{silent:true,symbol:'none',data:[{yAxis:0}],lineStyle:{color:'#cbd5e1',type:'dashed'}}}];
+    charts.rollChart.setOption(o3,true);
+
+    // 四象限
+    const o4=baseOption();o4.grid={left:100,right:50,top:24,bottom:30};
+    o4.xAxis=Object.assign({type:'value',max:100,axisLabel:{formatter:'{value}%',color:'#6b7280',fontSize:11}},axisStyle());
+    o4.yAxis=Object.assign({type:'category',data:['银行 × 中证1000'],axisLabel:{color:'#1f2937',fontSize:12}},axisStyle());
+    const qKeys=['bothUp','bothDown','bankUpOtherDown','bankDownOtherUp'];
+    const qColors=['#d94841','#1e9e6a','#e08a2e','#2f6db3'];
+    const qLabels=['同涨','同跌','银行涨/1000跌','银行跌/1000涨'];
+    o4.series=qKeys.map((key,i)=>({name:qLabels[i],type:'bar',stack:'total',barWidth:28,itemStyle:{color:qColors[i]},
+      label:{show:true,formatter:p=>p.value>=6?p.value.toFixed(1)+'%':'',color:'#fff',fontSize:11},
+      data:[+(S.象限[key]/S.n*100).toFixed(2)]}));
+    o4.tooltip={trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`${p[0].axisValue}<br/>`+p.map(x=>`${x.marker}${x.seriesName}：${x.value}%`).join('<br/>')};
+    charts.quadChart.setOption(o4,true);
+
+    let ch='<thead><tr><th>条件概率</th><th>中证1000</th><th>说明</th></tr></thead><tbody>';
+    [['P(中证1000涨 | 银行涨)','upGivenBankUp','银行上涨日中，中证1000同步上涨的比例'],
+     ['P(中证1000跌 | 银行跌)','downGivenBankDown','银行下跌日中，中证1000同步下跌的比例'],
+     ['P(银行涨 | 中证1000涨)','upGivenOtherUp','中证1000上涨日中，银行上涨的比例'],
+     ['P(银行跌 | 中证1000跌)','downGivenOtherDown','中证1000下跌日中，银行下跌的比例'],
+     ['P(1000涨 | 银行涨≥1%)','bigBankUpOtherUp','银行明显上涨时的带动概率'],
+     ['P(1000跌 | 银行跌≤-1%)','bigBankDownOtherDown','银行明显下跌时的拖累概率']
+    ].forEach(r=>{ch+=`<tr><td>${r[0]}</td><td class="${cls(c[r[1]]-0.5)}">${pct(c[r[1]],1)}</td><td style="text-align:left;color:#6b7280;font-size:12px">${r[2]}</td></tr>`;});
+    document.getElementById('condTable').innerHTML=ch+'</tbody>';
+
+    // 散点回归
+    const step=Math.max(1,Math.ceil(S.n/1600)),pts=[];
+    for(let i=0;i<S.n;i+=step)pts.push([+(S.ret.bank[i]*100).toFixed(2),+(S.ret[other][i]*100).toFixed(2)]);
+    const b=cov(S.ret.bank,S.ret[other])/Math.max(1e-12,std(S.ret.bank)*std(S.ret.bank));
+    const ma=mean(S.ret.bank),mb=mean(S.ret[other]);
+    const intercept=(mb-b*ma)*100,slope=b*100;
+    const xmin=Math.min.apply(null,pts.map(p=>p[0])),xmax=Math.max.apply(null,pts.map(p=>p[0]));
+    const o5=baseOption();o5.tooltip={trigger:'item',formatter:p=>`银行 ${p.data[0]}%<br/>中证1000 ${p.data[1]}%`};
+    o5.xAxis=Object.assign({type:'value',name:'银行日收益(%)',nameLocation:'middle',nameGap:26},axisStyle());
+    o5.yAxis=Object.assign({type:'value',name:'中证1000日收益(%)'},axisStyle());
+    o5.series=[{type:'scatter',data:pts,symbolSize:4,itemStyle:{color:'#e08a2e',opacity:.35}},
+      {type:'line',data:[[xmin,+(intercept+slope*xmin/100).toFixed(3)],[xmax,+(intercept+slope*xmax/100).toFixed(3)]],
+        showSymbol:false,lineStyle:{color:'#d94841',width:2,type:'dashed'}}];
+    charts.scatterChart.setOption(o5,true);
+
+    // 分档
+    const o6=baseOption();
+    o6.xAxis=Object.assign({type:'category',data:S.分档.map(r=>r.name)},axisStyle());
+    o6.yAxis=Object.assign({type:'value',axisLabel:{formatter:v=>(v*100).toFixed(1)+'%',color:'#6b7280',fontSize:11}},axisStyle());
+    o6.series=[{name:'中证1000 平均涨跌',type:'bar',barMaxWidth:40,itemStyle:{color:'#e08a2e',borderRadius:[3,3,0,0]},
+      data:S.分档.map(r=>isNaN(r.avg)?null:+r.avg.toFixed(4))}];
+    charts.binChart.setOption(o6,true);
+
+    let bh='<thead><tr><th>银行当日涨跌</th><th>样本天数</th><th>中证1000 平均涨跌</th><th>中证1000 上涨概率</th></tr></thead><tbody>';
+    S.分档.forEach(r=>{bh+=`<tr><td>${r.name}</td><td>${r.count}</td><td class="${cls(r.avg)}">${pct(r.avg,2)}</td><td>${pct(r.up,1)}</td></tr>`;});
+    document.getElementById('binTable').innerHTML=bh+'</tbody>';
+
+    let yh='<thead><tr><th>年份</th><th>交易日</th><th>中证银行</th><th>中证1000</th><th>日收益相关系数</th></tr></thead><tbody>';
+    S.年度.forEach(r=>{yh+=`<tr><td>${r.year}</td><td>${r.count}</td><td class="${cls(r.ret.bank)}">${pct(r.ret.bank,1)}</td><td class="${cls(r.ret.csi1000)}">${pct(r.ret.csi1000,1)}</td><td>${num(r.corr,2)}</td></tr>`;});
+    document.getElementById('yearTable').innerHTML=yh+'</tbody>';
+
+    // 相对强弱（支持自由缩放）
+    const start=currentStart;
+    const o7=baseOption();
+    o7.grid={left:52,right:22,top:40,bottom:68};
+    o7.legend={data:['银行/1000'],right:10,top:6,textStyle:{fontSize:12}};
+    o7.xAxis=Object.assign({type:'category',data:S.dates,boundaryGap:false},axisStyle());
+    o7.yAxis=Object.assign({type:'value',scale:true,name:'相对强弱'},axisStyle());
+    o7.dataZoom=zoomOption();
+    const ratio=S.close[other].map((v,j)=>meta.bank.close[start+j]/v);
+    const ratioBase=ratio[0];
+    o7.series=[{name:'银行/1000',type:'line',showSymbol:false,lineStyle:{width:1.8,color:'#2f6db3'},itemStyle:{color:'#2f6db3'},
+      data:ratio.map(r=>+(r/ratioBase*100).toFixed(2))}];
+    charts.rsChart.setOption(o7,true);
+    attachRebase('rsChart');
+
+    let lh='<thead><tr><th>领先滞后 (lag)</th><th>银行 → 中证1000</th><th>含义</th></tr></thead><tbody>';
+    S.lag.forEach(r=>{lh+=`<tr><td>${r.lag>0?'+'+r.lag:r.lag} 日</td><td>${num(r.value,3)}</td><td style="text-align:left;color:#6b7280;font-size:12px">${r.lag>0?'银行领先中证1000':(r.lag<0?'银行滞后中证1000':'当日同步')}</td></tr>`;});
+    document.getElementById('lagTable').innerHTML=lh+'</tbody>';
+
+    const perf=S.绩效;
+    const cons=[
+      `<b>相关强度：</b>区间内银行与中证1000 的日收益相关系数为 <b>${num(S.corr,3)}</b>，R² 为 ${num(S.r2,2)}，说明银行日涨跌只有一部分能被中证1000 的同步波动解释。`,
+      `<b>同涨同跌：</b>两者同涨同跌占比 <b>${pct(c.sync,1)}</b>（同涨 ${pct(S.象限.bothUp/S.n,1)}、同跌 ${pct(S.象限.bothDown/S.n,1)}），背离占比 ${pct(c.div,1)}。`,
+      `<b>涨跌传导：</b>银行上涨时中证1000 上涨概率 ${pct(c.upGivenBankUp,1)}，银行下跌时中证1000 下跌概率 ${pct(c.downGivenBankDown,1)}；银行涨幅≥1% 时，中证1000 上涨概率 ${pct(c.bigBankUpOtherUp,1)}（样本 ${c.bigBankUp} 天）。`,
+      `<b>弹性差异：</b>银行对中证1000 的 Beta 为 ${num(S.beta,2)}，反向看中证1000 对银行的 Beta 为 ${num(S.betaReverse,2)}，可判断两者谁对谁更敏感。`,
+      `<b>区间表现：</b>银行累计 ${pct(perf.bank.total,1)}（年化 ${pct(perf.bank.ann,1)}，最大回撤 ${pct(perf.bank.dd,1)}），中证1000 累计 ${pct(perf.csi1000.total,1)}（年化 ${pct(perf.csi1000.ann,1)}）。`,
+      `<b>风格轮动：</b>滚动相关性区间 ${num(Math.min.apply(null,S.roll.map(r=>r.value)),2)} ~ ${num(Math.max.apply(null,S.roll.map(r=>r.value)),2)}，相关性随时间明显变化，单看全样本会掩盖阶段性风格切换。`
+    ];
+    document.getElementById('conclusions').innerHTML=cons.map(x=>`<li>${x}</li>`).join('');
+    document.getElementById('sourceNote').innerHTML=`日线数据来自东方财富行情接口（<a href="https://quote.eastmoney.com/zs399986.html" target="_blank" rel="noopener">中证银行行情页</a>、<a href="https://quote.eastmoney.com/zs000852.html" target="_blank" rel="noopener">中证1000 行情页</a>），网络异常时回退新浪财经同指数日线。本次来源：${D.series.map(s=>labels[s.key]+'='+(s.source==='eastmoney'?'东方财富':'新浪财经')).join('，')}。数据区间 ${D.firstDate} ~ ${D.lastDate}，共 ${D.tradingDays} 个交易日；页面生成时间 ${D.generatedAt}。`;
+    document.getElementById('footer').textContent='数据仅用于研究观察，不构成投资建议 · 每日自动更新';
+  }
+
+  function bindControls(){
+    const seg=document.getElementById('periodSeg');
+    seg.innerHTML=periods.map(p=>`<button data-p="${p.code}" class="${p.code===curPeriod?'on':''}">${p.name}</button>`).join('');
+    seg.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      curPeriod=b.dataset.p;seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refresh();
+    });
+    const rs=document.getElementById('rollSeg');
+    rs.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      rollWindow=+b.dataset.w;rs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refresh();
+    });
+  }
+  function refresh(){
+    const p=periods.find(x=>x.code===curPeriod);
+    render(compute(startIndex(p),allDates.length-1));
+  }
+  initCharts();bindControls();refresh();
+})();
+</script>
+</body>
+</html>
